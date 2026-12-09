@@ -69,6 +69,64 @@
       "drop": {
         "name": "Drop"
       },
+      "ev_connected": {
+        "name": "Vehicle connection",
+        "state": {
+          "off": "Disconnected",
+          "on": "Connected"
+        },
+        "state_attributes": {
+          "reported_state": {
+            "name": "Vehicle connection detail",
+            "state": {
+              "controlpi_12v": "Not connected (CP 12 V)",
+              "controlpi_12v_pwm": "Not connected (CP 12 V, PWM)",
+              "controlpi_6v": "Connected, vehicle ready (CP 6 V)",
+              "controlpi_6v_pwm": "Connected, vehicle ready (CP 6 V, PWM)",
+              "controlpi_9v": "Connected, vehicle not ready (CP 9 V)",
+              "controlpi_9v_pwm": "Connected, vehicle not ready (CP 9 V, PWM)",
+              "controlpi_error": "Vehicle connection fault"
+            }
+          }
+        }
+      },
+      "ev_fault": {
+        "name": "Fault",
+        "state": {
+          "off": "No fault",
+          "on": "Fault detected"
+        },
+        "state_attributes": {
+          "active_flags": {
+            "name": "Active faults",
+            "state": {
+              "adhesion_fault": "Welded contact fault",
+              "card_reader_fault": "Card reader fault",
+              "cir_short_fault": "Short circuit fault",
+              "contactor_adhesion": "Contactor welded",
+              "contactor_fault": "Contactor fault",
+              "cp_fault": "Vehicle connection fault",
+              "earth_fault": "Ground fault",
+              "high_temp": "Overtemperature warning",
+              "leakagecurr_alarm": "Leakage current fault",
+              "meter_commu_fault": "Meter communication fault",
+              "meter_hardware_alarm": "Meter measurement fault",
+              "ov2_cr_fault": "Overcurrent fault",
+              "ov_cr": "Overcurrent warning",
+              "ov_vol": "Overvoltage warning",
+              "scram_fault": "Emergency stop",
+              "self_test_alarm": "Leakage self-test fault",
+              "undervoltage_alarm": "Undervoltage warning"
+            }
+          },
+          "raw_value": {
+            "name": "Fault bitmap"
+          },
+          "unknown_bits": {
+            "name": "Unknown fault bits"
+          }
+        }
+      },
       "fall": {
         "name": "Fall"
       },
@@ -898,6 +956,18 @@
       "energy_today": {
         "name": "Energy today"
       },
+      "ev_charging_state": {
+        "name": "Charging state",
+        "state": {
+          "fault": "Fault",
+          "not_plugged_in": "Not connected",
+          "plugged_in_charging": "Charging",
+          "plugged_in_demand": "Waiting for power",
+          "plugged_in_discharging": "Discharging",
+          "plugged_in_no_demand": "Connected, no demand",
+          "session_ending": "Session ending"
+        }
+      },
       "excretion_time_day": {
         "name": "Excretion duration"
       },
@@ -1284,6 +1354,13 @@
       },
       "energy_saving": {
         "name": "Energy saving"
+      },
+      "ev_charging": {
+        "name": "Charging request",
+        "state": {
+          "off": "Disabled",
+          "on": "Requested"
+        }
       },
       "filter_cartridge_reset": {
         "name": "Filter cartridge reset"

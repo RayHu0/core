@@ -8,6 +8,7 @@
 from dataclasses import dataclass
 from typing import override
 
+from tuya_device_handlers.const import DPType
 from tuya_device_handlers.definition.sensor import (
     SensorDefinition,
     get_default_definition,
@@ -76,7 +77,12 @@ from .const import (
     DPCode,
 )
 from .coordinator import TuyaConfigEntry
-from .entity import TuyaEntity, TuyaEntityDescription, get_child_device_info
+from .entity import (
+    TuyaEntity,
+    TuyaEntityDescription,
+    get_child_device_info,
+    is_entity_supported,
+)
 from .util import get_device_temp_unit_convert
 
 
@@ -1208,6 +1214,32 @@ SENSORS: dict[DeviceCategory, tuple[TuyaSensorEntityDescription, ...]] = {
     ),
     DeviceCategory.QCCDZ: (
         TuyaSensorEntityDescription(
+            key=DPCode.EVSE_STATE,
+            translation_key="ev_charging_state",
+            dp_type=DPType.ENUM,
+        ),
+        TuyaSensorEntityDescription(
+            key=DPCode.CHARGE_POWER,
+            translation_key="power",
+            device_class=SensorDeviceClass.POWER,
+            state_class=SensorStateClass.MEASUREMENT,
+            dp_type=DPType.INTEGER,
+        ),
+        TuyaSensorEntityDescription(
+            key=DPCode.CHARGE_VOLTAGE,
+            translation_key="voltage",
+            device_class=SensorDeviceClass.VOLTAGE,
+            state_class=SensorStateClass.MEASUREMENT,
+            dp_type=DPType.INTEGER,
+        ),
+        TuyaSensorEntityDescription(
+            key=DPCode.CHARGE_CURRENT,
+            translation_key="current",
+            device_class=SensorDeviceClass.CURRENT,
+            state_class=SensorStateClass.MEASUREMENT,
+            dp_type=DPType.INTEGER,
+        ),
+        TuyaSensorEntityDescription(
             key=DPCode.WORK_STATE,
             translation_key="charger_status",
         ),
@@ -2130,7 +2162,8 @@ async def async_setup_entry(
                         ),
                     )
                     for description in descriptions
-                    if (
+                    if is_entity_supported(device, description)
+                    and (
                         definition := get_default_definition(
                             device,
                             description.dpcode or description.key,
