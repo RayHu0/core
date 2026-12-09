@@ -8,13 +8,13 @@
 from dataclasses import dataclass
 from typing import override
 
-from tuya_device_handlers.const import DPType
 from tuya_device_handlers.definition.sensor import (
     SensorDefinition,
     get_default_definition,
 )
 from tuya_device_handlers.device_wrapper.common import (
     DPCodeEnumWrapper,
+    DPCodeIntegerWrapper,
     DPCodeTypeInformationWrapper,
 )
 from tuya_device_handlers.device_wrapper.sensor import (
@@ -77,12 +77,7 @@ from .const import (
     DPCode,
 )
 from .coordinator import TuyaConfigEntry
-from .entity import (
-    TuyaEntity,
-    TuyaEntityDescription,
-    get_child_device_info,
-    is_entity_supported,
-)
+from .entity import TuyaEntity, TuyaEntityDescription, get_child_device_info
 from .util import get_device_temp_unit_convert
 
 
@@ -1215,29 +1210,29 @@ SENSORS: dict[DeviceCategory, tuple[TuyaSensorEntityDescription, ...]] = {
     DeviceCategory.QCCDZ: (
         TuyaSensorEntityDescription(
             key=DPCode.EVSE_STATE,
+            wrapper_class=(DPCodeEnumWrapper,),
             translation_key="ev_charging_state",
-            dp_type=DPType.ENUM,
         ),
         TuyaSensorEntityDescription(
             key=DPCode.CHARGE_POWER,
+            wrapper_class=(DPCodeIntegerWrapper,),
             translation_key="power",
             device_class=SensorDeviceClass.POWER,
             state_class=SensorStateClass.MEASUREMENT,
-            dp_type=DPType.INTEGER,
         ),
         TuyaSensorEntityDescription(
             key=DPCode.CHARGE_VOLTAGE,
+            wrapper_class=(DPCodeIntegerWrapper,),
             translation_key="voltage",
             device_class=SensorDeviceClass.VOLTAGE,
             state_class=SensorStateClass.MEASUREMENT,
-            dp_type=DPType.INTEGER,
         ),
         TuyaSensorEntityDescription(
             key=DPCode.CHARGE_CURRENT,
+            wrapper_class=(DPCodeIntegerWrapper,),
             translation_key="current",
             device_class=SensorDeviceClass.CURRENT,
             state_class=SensorStateClass.MEASUREMENT,
-            dp_type=DPType.INTEGER,
         ),
         TuyaSensorEntityDescription(
             key=DPCode.WORK_STATE,
@@ -2162,8 +2157,7 @@ async def async_setup_entry(
                         ),
                     )
                     for description in descriptions
-                    if is_entity_supported(device, description)
-                    and (
+                    if (
                         definition := get_default_definition(
                             device,
                             description.dpcode or description.key,

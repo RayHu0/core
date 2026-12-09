@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from typing import Any, override
 
-from tuya_device_handlers.const import DPType
 from tuya_device_handlers.definition.switch import (
     SwitchDefinition,
     get_default_definition,
@@ -30,12 +29,7 @@ from homeassistant.helpers.issue_registry import (
 
 from .const import DOMAIN, TUYA_DISCOVERY_NEW, DeviceCategory, DPCode
 from .coordinator import TuyaConfigEntry
-from .entity import (
-    TuyaEntity,
-    TuyaEntityDescription,
-    get_child_device_info,
-    is_entity_supported,
-)
+from .entity import TuyaEntity, TuyaEntityDescription, get_child_device_info
 from .util import has_multiple_switch_channels
 
 
@@ -69,7 +63,6 @@ class TuyaSwitchEntityDescription(TuyaEntityDescription, SwitchEntityDescription
 
     on_value: str | None = None
     off_value: str | None = None
-    state_off_value: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -667,9 +660,6 @@ SWITCHES: dict[DeviceCategory, tuple[TuyaSwitchEntityDescription, ...]] = {
             translation_key="ev_charging",
             on_value="charge",
             off_value="disabled",
-            state_off_value="disabled",
-            dp_type=DPType.ENUM,
-            require_function=True,
         ),
         TuyaSwitchEntityDescription(
             key=DPCode.SWITCH,
@@ -1025,14 +1015,12 @@ async def async_setup_entry(
                         ),
                     )
                     for description in descriptions
-                    if is_entity_supported(device, description)
-                    and (
+                    if (
                         definition := get_default_definition(
                             device,
                             description.key,
                             on_value=description.on_value,
                             off_value=description.off_value,
-                            state_off_value=description.state_off_value,
                         )
                     )
                     and _check_deprecation(hass, device, description, entity_registry)

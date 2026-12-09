@@ -14119,7 +14119,6 @@
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'plug',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: '电价测试版 Vehicle connection',
-      'reported_state': 'controlpi_6v_pwm',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.dian_jie_ce_shi_ban_vehicle_connection',

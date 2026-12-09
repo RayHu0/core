@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from typing import Any, override
 
-from tuya_device_handlers.const import DPType
 from tuya_device_handlers.definition.binary_sensor import (
     BinarySensorDefinition,
     get_default_definition,
@@ -22,7 +21,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import TUYA_DISCOVERY_NEW, DeviceCategory, DPCode
 from .coordinator import TuyaConfigEntry
-from .entity import TuyaEntity, TuyaEntityDescription, is_entity_supported
+from .entity import TuyaEntity, TuyaEntityDescription
 
 
 @dataclass(frozen=True)
@@ -40,7 +39,7 @@ class TuyaBinarySensorEntityDescription(
     # For DPType.BITMAP, the bitmap_key is used to extract the bit mask
     bitmap_key: str | None = None
     bitmap_any: bool = False
-    unknown_values: set[bool | float | int | str] | None = None
+    off_value: bool | float | int | str | set[bool | float | int | str] | None = None
 
 
 # Commonly used sensors
@@ -68,8 +67,7 @@ BINARY_SENSORS: dict[DeviceCategory, tuple[TuyaBinarySensorEntityDescription, ..
                 "controlpi_6v",
                 "controlpi_6v_pwm",
             },
-            unknown_values={"controlpi_error"},
-            dp_type=DPType.ENUM,
+            off_value={"controlpi_12v", "controlpi_12v_pwm"},
         ),
         TuyaBinarySensorEntityDescription(
             key="charger_fault",
@@ -77,7 +75,6 @@ BINARY_SENSORS: dict[DeviceCategory, tuple[TuyaBinarySensorEntityDescription, ..
             translation_key="ev_fault",
             device_class=BinarySensorDeviceClass.PROBLEM,
             bitmap_any=True,
-            dp_type=DPType.BITMAP,
         ),
     ),
     DeviceCategory.CO2BJ: (
@@ -588,15 +585,14 @@ async def async_setup_entry(
                 entities.extend(
                     TuyaBinarySensorEntity(device, manager, description, definition)
                     for description in descriptions
-                    if is_entity_supported(device, description)
-                    and (
+                    if (
                         definition := get_default_definition(
                             device,
                             description.dpcode or description.key,
                             description.bitmap_key,
                             description.on_value,
                             bitmap_any=description.bitmap_any,
-                            unknown_values=description.unknown_values,
+                            off_value=description.off_value,
                         )
                     )
                 )

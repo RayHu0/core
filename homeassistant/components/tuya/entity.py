@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from typing import Any, override
 
 import requests
-from tuya_device_handlers.const import DPType
 from tuya_device_handlers.device_wrapper import DeviceWrapper
 from tuya_sharing import CustomerDevice, Manager
 from tuya_sharing.exceptions import ApiRequestException, TuyaSDKException
@@ -33,25 +32,8 @@ _API_ERROR_TRANSLATION_KEYS: dict[tuple[str, str | None], str] = {
 class TuyaEntityDescription(EntityDescription):
     """Describes a Tuya entity."""
 
-    dp_type: DPType | None = None
-    require_function: bool = False
     channel_index: int | None = None
     channel_condition: Callable[[CustomerDevice], bool] | None = None
-
-
-def is_entity_supported(
-    device: CustomerDevice, description: TuyaEntityDescription
-) -> bool:
-    """Check the advertised capability required by an entity."""
-    if description.dp_type is None and not description.require_function:
-        return True
-    specs = device.function if description.require_function else device.status_range
-    code = getattr(description, "dpcode", None) or description.key
-    spec = specs.get(code)
-    return spec is not None and (
-        description.dp_type is None
-        or DPType.try_parse(spec.type) is description.dp_type
-    )
 
 
 def get_child_device_info(

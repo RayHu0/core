@@ -74,20 +74,6 @@
         "state": {
           "off": "Disconnected",
           "on": "Connected"
-        },
-        "state_attributes": {
-          "reported_state": {
-            "name": "Vehicle connection detail",
-            "state": {
-              "controlpi_12v": "Not connected (CP 12 V)",
-              "controlpi_12v_pwm": "Not connected (CP 12 V, PWM)",
-              "controlpi_6v": "Connected, vehicle ready (CP 6 V)",
-              "controlpi_6v_pwm": "Connected, vehicle ready (CP 6 V, PWM)",
-              "controlpi_9v": "Connected, vehicle not ready (CP 9 V)",
-              "controlpi_9v_pwm": "Connected, vehicle not ready (CP 9 V, PWM)",
-              "controlpi_error": "Vehicle connection fault"
-            }
-          }
         }
       },
       "ev_fault": {

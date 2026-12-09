@@ -273,7 +273,6 @@ async def test_connection_fault_and_availability(
         mock_device, {"connection_state": "controlpi_error", "charge_power": 0}
     )
     assert hass.states.get(connected).state == STATE_UNKNOWN
-    assert hass.states.get(connected).attributes["reported_state"] == "controlpi_error"
     fault = lookup(
         entity_registry, mock_device, Platform.BINARY_SENSOR, "charger_fault"
     )
@@ -282,7 +281,6 @@ async def test_connection_fault_and_availability(
         mock_device, {"connection_state": None}
     )
     assert hass.states.get(connected).state == STATE_UNKNOWN
-    assert hass.states.get(connected).attributes["reported_state"] is None
     assert float(hass.states.get(power).state) == 0
     assert hass.states.get(switch).state == "off"
     await notification_helper.async_mock_offline(mock_device)
@@ -584,3 +582,54 @@ async def test_product_metadata_is_not_shared(
     assert hass.states.get(first_fault).attributes["active_flags"] == ["ov_cr"]
     assert float(hass.states.get(power).state) == 2
     assert hass.states.get(fault).attributes["active_flags"] == ["high_temp"]
+
+
+@pytest.mark.parametrize(
+    ("enum_range", "reported", "expected"),
+    [
+        pytest.param(
+            ["connected", "disconnected"],
+            "connected",
+            STATE_UNKNOWN,
+            id="different-enum-semantics",
+        ),
+        pytest.param(
+            ["controlpi_9v", "ventilation_required"],
+            "ventilation_required",
+            STATE_UNKNOWN,
+            id="unclassified-valid-state",
+        ),
+        pytest.param(
+            ["controlpi_12v", "controlpi_9v"],
+            "controlpi_12v",
+            "off",
+            id="explicit-disconnected",
+        ),
+        pytest.param(
+            ["controlpi_12v", "controlpi_9v"],
+            "controlpi_9v",
+            "on",
+            id="explicit-connected",
+        ),
+    ],
+)
+async def test_connection_enum_semantics(
+    hass: HomeAssistant,
+    mock_manager: Manager,
+    mock_config_entry: MockConfigEntry,
+    mock_device: CustomerDevice,
+    entity_registry: er.EntityRegistry,
+    enum_range: list[str],
+    reported: str,
+    expected: str,
+) -> None:
+    """Only explicitly mapped values imply a connected or disconnected vehicle."""
+    mock_device.status_range["connection_state"].values = json.dumps(
+        {"range": enum_range}
+    )
+    mock_device.status["connection_state"] = reported
+    await initialize_entry(hass, mock_manager, mock_config_entry, mock_device)
+    connected = lookup(
+        entity_registry, mock_device, Platform.BINARY_SENSOR, "charger_connected"
+    )
+    assert hass.states.get(connected).state == expected
