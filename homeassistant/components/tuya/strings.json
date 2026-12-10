@@ -105,9 +105,6 @@
               "undervoltage_alarm": "Undervoltage warning"
             }
           },
-          "raw_value": {
-            "name": "Fault bitmap"
-          },
           "unknown_bits": {
             "name": "Unknown fault bits"
           }

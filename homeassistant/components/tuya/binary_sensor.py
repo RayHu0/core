@@ -659,4 +659,7 @@ class TuyaChargerFaultEntity(TuyaBinarySensorEntity):
     @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return the details of the current fault report."""
-        return self._read_wrapper(self._attributes_wrapper)
+        details = self._read_wrapper(self._attributes_wrapper)
+        if details is None:
+            return None
+        return {key: details[key] for key in ("active_flags", "unknown_bits")}

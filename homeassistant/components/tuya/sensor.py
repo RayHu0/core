@@ -5,7 +5,7 @@
 # so it is not redundant here.
 # pylint: disable=home-assistant-redundant-translation-key
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import override
 
 from tuya_device_handlers.definition.sensor import (
@@ -1221,20 +1221,6 @@ SENSORS: dict[DeviceCategory, tuple[TuyaSensorEntityDescription, ...]] = {
             state_class=SensorStateClass.MEASUREMENT,
         ),
         TuyaSensorEntityDescription(
-            key=DPCode.CHARGE_VOLTAGE,
-            wrapper_class=(DPCodeIntegerWrapper,),
-            translation_key="voltage",
-            device_class=SensorDeviceClass.VOLTAGE,
-            state_class=SensorStateClass.MEASUREMENT,
-        ),
-        TuyaSensorEntityDescription(
-            key=DPCode.CHARGE_CURRENT,
-            wrapper_class=(DPCodeIntegerWrapper,),
-            translation_key="current",
-            device_class=SensorDeviceClass.CURRENT,
-            state_class=SensorStateClass.MEASUREMENT,
-        ),
-        TuyaSensorEntityDescription(
             key=DPCode.WORK_STATE,
             translation_key="charger_status",
         ),
@@ -2141,6 +2127,25 @@ async def async_setup_entry(
         for device_id in device_ids:
             device = manager.device_map[device_id]
             if descriptions := SENSORS.get(device.category):
+                if (
+                    device.category == DeviceCategory.QCCDZ
+                    and device.product_id == "tpxwc9j5cmqnv5cm"
+                ):
+                    # Keep the existing current and voltage entity IDs for this DP layout.
+                    sources: dict[str, DPCode] = {
+                        DPCode.CUR_CURRENT: DPCode.CHARGE_CURRENT,
+                        DPCode.CUR_VOLTAGE: DPCode.CHARGE_VOLTAGE,
+                    }
+                    descriptions = tuple(
+                        replace(
+                            description,
+                            dpcode=source,
+                            wrapper_class=(DPCodeIntegerWrapper,),
+                        )
+                        if (source := sources.get(description.key))
+                        else description
+                        for description in descriptions
+                    )
                 parent_device_id = dr.async_get_device_id_by_identifier(
                     hass,
                     (DOMAIN, device.id),

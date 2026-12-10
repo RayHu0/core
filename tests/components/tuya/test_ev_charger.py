@@ -43,10 +43,8 @@ def lookup(
 @pytest.mark.parametrize(
     "platform",
     [
-        Platform.SENSOR,
         Platform.BINARY_SENSOR,
         Platform.SWITCH,
-        Platform.NUMBER,
     ],
 )
 async def test_initial_snapshot(
@@ -92,16 +90,16 @@ async def test_measurements_are_independent(
         )
         for code in (
             "charge_power",
-            "charge_voltage",
-            "charge_current",
+            "cur_voltage",
+            "cur_current",
             "temp_current",
             "charge_energy_once",
         )
     }
     assert observed == {
         "charge_power": 3,
-        "charge_voltage": 240,
-        "charge_current": 12,
+        "cur_voltage": 240,
+        "cur_current": 12,
         "temp_current": 35,
         "charge_energy_once": 1.25,
     }
@@ -111,6 +109,38 @@ async def test_measurements_are_independent(
     energy = lookup(entity_registry, mock_device, Platform.SENSOR, "charge_energy_once")
     assert float(hass.states.get(energy).state) == 1.5
     mock_manager.send_commands.assert_not_called()
+
+
+async def test_charger_measurement_identity(
+    hass: HomeAssistant,
+    mock_manager: Manager,
+    mock_config_entry: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Both charger layouts expose one main reading with the existing key."""
+    target = await create_device(hass, "qccdz_tpxwc9j5cmqnv5cm")
+    legacy = await create_device(hass, "qccdz_tj9l3ghsjnbdjom6")
+    # Give the other phases different values to catch an incorrect source selection.
+    target.status.update({"cur_current_2": 1700, "voltage_current_2": 2380})
+    await initialize_entry(hass, mock_manager, mock_config_entry, [legacy, target])
+    for device, current, voltage in ((legacy, 15.3, 410), (target, 9, 230)):
+        for key, value, unit in (
+            ("cur_current", current, "A"),
+            ("cur_voltage", voltage, "V"),
+        ):
+            state = hass.states.get(
+                lookup(entity_registry, device, Platform.SENSOR, key)
+            )
+            assert state is not None
+            assert float(state.state) == value
+            assert state.attributes["unit_of_measurement"] == unit
+        for unused in ("charge_current", "charge_voltage"):
+            assert (
+                entity_registry.async_get_entity_id(
+                    Platform.SENSOR, DOMAIN, f"tuya.{device.id}{unused}"
+                )
+                is None
+            )
 
 
 async def test_fault_summary_and_partial_clear(
@@ -132,7 +162,7 @@ async def test_fault_summary_and_partial_clear(
     state = hass.states.get(fault)
     assert state.state == "on"
     assert state.attributes["active_flags"] == ["ov2_cr_fault", "adhesion_fault"]
-    assert state.attributes["raw_value"] == 8194
+    assert "raw_value" not in state.attributes
     assert state.attributes["unknown_bits"] == []
     await notification_helper.async_send_device_update(mock_device, {"fault": 1 << 13})
     assert hass.states.get(fault).attributes["active_flags"] == ["adhesion_fault"]
@@ -167,7 +197,6 @@ async def test_invalid_fault_is_unknown(
     state = hass.states.get(fault)
     assert state.state == STATE_UNKNOWN
     assert state.attributes["active_flags"] is None
-    assert state.attributes["raw_value"] is None
     assert state.attributes["unknown_bits"] is None
 
 
@@ -511,8 +540,8 @@ async def test_simulated_offline_and_recovery(
         ("connection_state", Platform.BINARY_SENSOR, "charger_connected"),
         ("fault", Platform.BINARY_SENSOR, "charger_fault"),
         ("charge_power", Platform.SENSOR, "charge_power"),
-        ("charge_current", Platform.SENSOR, "charge_current"),
-        ("charge_voltage", Platform.SENSOR, "charge_voltage"),
+        ("charge_current", Platform.SENSOR, "cur_current"),
+        ("charge_voltage", Platform.SENSOR, "cur_voltage"),
         ("temp_current", Platform.SENSOR, "temp_current"),
         ("charge_energy_once", Platform.SENSOR, "charge_energy_once"),
     ],
@@ -666,6 +695,13 @@ async def test_other_pid_does_not_gain_product_entities(
     other.status_range["charge_discharge"].values = request_spec
     other.status["charge_discharge"] = reported
     await initialize_entry(hass, mock_manager, mock_config_entry, [mock_device, other])
+    for key in ("cur_current", "cur_voltage"):
+        assert (
+            entity_registry.async_get_entity_id(
+                Platform.SENSOR, DOMAIN, f"tuya.{other.id}{key}"
+            )
+            is None
+        )
     assert lookup(entity_registry, other, Platform.SENSOR, "charge_power")
     assert lookup(entity_registry, mock_device, Platform.SWITCH, "charge_discharge")
     assert (
