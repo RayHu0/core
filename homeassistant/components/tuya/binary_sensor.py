@@ -5,8 +5,9 @@ from typing import Any, override
 
 from tuya_device_handlers.definition.binary_sensor import (
     BinarySensorDefinition,
-    get_definition,
+    get_default_definition,
 )
+from tuya_device_handlers.devices.qccdz import FaultDefinition, get_charger_quirk
 from tuya_sharing import CustomerDevice, Manager
 
 from homeassistant.components.binary_sensor import (
@@ -38,7 +39,6 @@ class TuyaBinarySensorEntityDescription(
 
     # For DPType.BITMAP, the bitmap_key is used to extract the bit mask
     bitmap_key: str | None = None
-    quirk_only: bool = False
 
 
 # Commonly used sensors
@@ -50,24 +50,22 @@ TAMPER_BINARY_SENSOR = TuyaBinarySensorEntityDescription(
 )
 
 
+CHARGER_CONNECTED = TuyaBinarySensorEntityDescription(
+    key="charger_connected",
+    translation_key="ev_connected",
+    device_class=BinarySensorDeviceClass.PLUG,
+)
+CHARGER_FAULT = TuyaBinarySensorEntityDescription(
+    key="charger_fault",
+    translation_key="ev_fault",
+    device_class=BinarySensorDeviceClass.PROBLEM,
+)
+
+
 # All descriptions can be found here. Mostly the Boolean data types in the
 # default status set of each category (that don't have a set instruction)
 # end up being a binary sensor.
 BINARY_SENSORS: dict[DeviceCategory, tuple[TuyaBinarySensorEntityDescription, ...]] = {
-    DeviceCategory.QCCDZ: (
-        TuyaBinarySensorEntityDescription(
-            key="charger_connected",
-            quirk_only=True,
-            translation_key="ev_connected",
-            device_class=BinarySensorDeviceClass.PLUG,
-        ),
-        TuyaBinarySensorEntityDescription(
-            key="charger_fault",
-            quirk_only=True,
-            translation_key="ev_fault",
-            device_class=BinarySensorDeviceClass.PROBLEM,
-        ),
-    ),
     DeviceCategory.CO2BJ: (
         TuyaBinarySensorEntityDescription(
             key=DPCode.CO2_STATE,
@@ -572,18 +570,27 @@ async def async_setup_entry(
         entities: list[TuyaBinarySensorEntity] = []
         for device_id in device_ids:
             device = manager.device_map[device_id]
+            if device.category == DeviceCategory.QCCDZ and (
+                charger := get_charger_quirk(device)
+            ):
+                if connection := charger.vehicle_connection(device):
+                    entities.append(
+                        TuyaBinarySensorEntity(
+                            device, manager, CHARGER_CONNECTED, connection
+                        )
+                    )
+                if fault := charger.fault(device):
+                    entities.append(TuyaChargerFaultEntity(device, manager, fault))
             if descriptions := BINARY_SENSORS.get(device.category):
                 entities.extend(
                     TuyaBinarySensorEntity(device, manager, description, definition)
                     for description in descriptions
                     if (
-                        definition := get_definition(
+                        definition := get_default_definition(
                             device,
-                            description.key,
-                            dpcode=description.dpcode,
-                            quirk_only=description.quirk_only,
-                            bitmap_key=description.bitmap_key,
-                            on_value=description.on_value,
+                            description.dpcode or description.key,
+                            description.bitmap_key,
+                            description.on_value,
                         )
                     )
                 )
@@ -612,15 +619,6 @@ class TuyaBinarySensorEntity(TuyaEntity, BinarySensorEntity):
         """Init Tuya binary sensor."""
         super().__init__(device, device_manager, description)
         self._dpcode_wrapper = definition.binary_sensor_wrapper
-        self._attributes_wrapper = definition.attributes_wrapper
-
-    @property
-    @override
-    def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Return details explaining the reported binary state."""
-        if self._attributes_wrapper is None:
-            return None
-        return self._read_wrapper(self._attributes_wrapper)
 
     @property
     @override
@@ -642,3 +640,23 @@ class TuyaBinarySensorEntity(TuyaEntity, BinarySensorEntity):
         return not self._dpcode_wrapper.skip_update(
             self.device, updated_status_properties, dp_timestamps
         )
+
+
+class TuyaChargerFaultEntity(TuyaBinarySensorEntity):
+    """Aggregate charger fault with the causes reported by the device."""
+
+    def __init__(
+        self,
+        device: CustomerDevice,
+        device_manager: Manager,
+        definition: FaultDefinition,
+    ) -> None:
+        """Initialize the fault and cause readers."""
+        super().__init__(device, device_manager, CHARGER_FAULT, definition)
+        self._attributes_wrapper = definition.attributes_wrapper
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the details of the current fault report."""
+        return self._read_wrapper(self._attributes_wrapper)

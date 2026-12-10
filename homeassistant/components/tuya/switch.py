@@ -3,7 +3,11 @@
 from dataclasses import dataclass
 from typing import Any, override
 
-from tuya_device_handlers.definition.switch import SwitchDefinition, get_definition
+from tuya_device_handlers.definition.switch import (
+    SwitchDefinition,
+    get_default_definition,
+)
+from tuya_device_handlers.devices.qccdz import get_charger_quirk
 from tuya_sharing import CustomerDevice, Manager
 
 from homeassistant.components.switch import (
@@ -58,8 +62,6 @@ def _channel_switches(
 class TuyaSwitchEntityDescription(TuyaEntityDescription, SwitchEntityDescription):
     """Describes a Tuya switch entity."""
 
-    quirk_only: bool = False
-
 
 @dataclass(frozen=True, kw_only=True)
 class TuyaDeprecatedSwitchEntityDescription(TuyaSwitchEntityDescription):
@@ -67,6 +69,11 @@ class TuyaDeprecatedSwitchEntityDescription(TuyaSwitchEntityDescription):
 
     deprecated: str
     breaks_in_ha_version: str
+
+
+CHARGING_REQUEST = TuyaSwitchEntityDescription(
+    key=DPCode.CHARGE_DISCHARGE, translation_key="ev_charging"
+)
 
 
 SWITCHES: dict[DeviceCategory, tuple[TuyaSwitchEntityDescription, ...]] = {
@@ -652,11 +659,6 @@ SWITCHES: dict[DeviceCategory, tuple[TuyaSwitchEntityDescription, ...]] = {
     ),
     DeviceCategory.QCCDZ: (
         TuyaSwitchEntityDescription(
-            key=DPCode.CHARGE_DISCHARGE,
-            quirk_only=True,
-            translation_key="ev_charging",
-        ),
-        TuyaSwitchEntityDescription(
             key=DPCode.SWITCH,
             translation_key="switch",
         ),
@@ -995,6 +997,14 @@ async def async_setup_entry(
         entities: list[TuyaSwitchEntity] = []
         for device_id in device_ids:
             device = manager.device_map[device_id]
+            if (
+                device.category == DeviceCategory.QCCDZ
+                and (charger := get_charger_quirk(device))
+                and (request := charger.charging_request(device))
+            ):
+                entities.append(
+                    TuyaSwitchEntity(device, manager, CHARGING_REQUEST, request)
+                )
             if descriptions := SWITCHES.get(device.category):
                 parent_device_id = dr.async_get_device_id_by_identifier(
                     hass, (DOMAIN, device.id), config_entry_id=entry.entry_id
@@ -1010,11 +1020,7 @@ async def async_setup_entry(
                         ),
                     )
                     for description in descriptions
-                    if (
-                        definition := get_definition(
-                            device, description.key, quirk_only=description.quirk_only
-                        )
-                    )
+                    if (definition := get_default_definition(device, description.key))
                     and _check_deprecation(hass, device, description, entity_registry)
                 )
 
