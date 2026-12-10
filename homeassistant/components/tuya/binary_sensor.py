@@ -5,7 +5,7 @@ from typing import Any, override
 
 from tuya_device_handlers.definition.binary_sensor import (
     BinarySensorDefinition,
-    get_default_definition,
+    get_definition,
 )
 from tuya_sharing import CustomerDevice, Manager
 
@@ -38,8 +38,7 @@ class TuyaBinarySensorEntityDescription(
 
     # For DPType.BITMAP, the bitmap_key is used to extract the bit mask
     bitmap_key: str | None = None
-    bitmap_any: bool = False
-    off_value: bool | float | int | str | set[bool | float | int | str] | None = None
+    quirk_only: bool = False
 
 
 # Commonly used sensors
@@ -58,23 +57,15 @@ BINARY_SENSORS: dict[DeviceCategory, tuple[TuyaBinarySensorEntityDescription, ..
     DeviceCategory.QCCDZ: (
         TuyaBinarySensorEntityDescription(
             key="charger_connected",
-            dpcode=DPCode.CONNECTION_STATE,
+            quirk_only=True,
             translation_key="ev_connected",
             device_class=BinarySensorDeviceClass.PLUG,
-            on_value={
-                "controlpi_9v",
-                "controlpi_9v_pwm",
-                "controlpi_6v",
-                "controlpi_6v_pwm",
-            },
-            off_value={"controlpi_12v", "controlpi_12v_pwm"},
         ),
         TuyaBinarySensorEntityDescription(
             key="charger_fault",
-            dpcode=DPCode.FAULT,
+            quirk_only=True,
             translation_key="ev_fault",
             device_class=BinarySensorDeviceClass.PROBLEM,
-            bitmap_any=True,
         ),
     ),
     DeviceCategory.CO2BJ: (
@@ -586,13 +577,13 @@ async def async_setup_entry(
                     TuyaBinarySensorEntity(device, manager, description, definition)
                     for description in descriptions
                     if (
-                        definition := get_default_definition(
+                        definition := get_definition(
                             device,
-                            description.dpcode or description.key,
-                            description.bitmap_key,
-                            description.on_value,
-                            bitmap_any=description.bitmap_any,
-                            off_value=description.off_value,
+                            description.key,
+                            dpcode=description.dpcode,
+                            quirk_only=description.quirk_only,
+                            bitmap_key=description.bitmap_key,
+                            on_value=description.on_value,
                         )
                     )
                 )

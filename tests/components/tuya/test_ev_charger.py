@@ -453,7 +453,6 @@ async def mock_device(hass: HomeAssistant, mock_device_code: str) -> CustomerDev
     return device
 
 
-@pytest.mark.parametrize("other_pid", ["another_product", "tpxwc9j5cmqnv5cm"])
 async def test_device_updates_and_commands_are_isolated(
     hass: HomeAssistant,
     mock_manager: Manager,
@@ -461,12 +460,11 @@ async def test_device_updates_and_commands_are_isolated(
     mock_device: CustomerDevice,
     notification_helper: TuyaNotificationHelper,
     entity_registry: er.EntityRegistry,
-    other_pid: str,
 ) -> None:
     """External reports and service calls affect only the addressed device."""
     other = await create_device(hass, "qccdz_tpxwc9j5cmqnv5cm")
     other.id = "other_charger"
-    other.product_id = other_pid
+    other.product_id = mock_device.product_id
     other.status.update({"charge_discharge": "disabled", "fault": 0})
     await initialize_entry(hass, mock_manager, mock_config_entry, [mock_device, other])
     other_power = lookup(entity_registry, other, Platform.SENSOR, "charge_power")
@@ -559,7 +557,7 @@ async def test_product_metadata_is_not_shared(
     """The category mapping respects each product's scale and bitmap labels."""
     other = await create_device(hass, "qccdz_tpxwc9j5cmqnv5cm")
     other.id = "other_charger"
-    other.product_id = "another_product"
+    other.product_id = mock_device.product_id
     power_spec = json.loads(other.status_range["charge_power"].values)
     power_spec["scale"] = 1
     other.status_range["charge_power"].values = json.dumps(power_spec)
@@ -600,6 +598,12 @@ async def test_product_metadata_is_not_shared(
             id="unclassified-valid-state",
         ),
         pytest.param(
+            ["controlpi_12v"],
+            "controlpi_9v",
+            STATE_UNKNOWN,
+            id="value-outside-declared-range",
+        ),
+        pytest.param(
             ["controlpi_12v", "controlpi_9v"],
             "controlpi_12v",
             "off",
@@ -633,3 +637,78 @@ async def test_connection_enum_semantics(
         entity_registry, mock_device, Platform.BINARY_SENSOR, "charger_connected"
     )
     assert hass.states.get(connected).state == expected
+
+
+@pytest.mark.parametrize(
+    ("request_type", "request_spec", "reported"),
+    [
+        ("Enum", '{"range":["charge","disabled","discharge"]}', "disabled"),
+        ("Boolean", "{}", False),
+    ],
+)
+async def test_other_pid_does_not_gain_product_entities(
+    hass: HomeAssistant,
+    mock_manager: Manager,
+    mock_config_entry: MockConfigEntry,
+    mock_device: CustomerDevice,
+    entity_registry: er.EntityRegistry,
+    request_type: str,
+    request_spec: str,
+    reported: str | bool,
+) -> None:
+    """Same category and DP names do not select another product's definitions."""
+    other = await create_device(hass, "qccdz_tpxwc9j5cmqnv5cm")
+    other.id = "other_product_device"
+    other.product_id = "another_product"
+    other.function["charge_discharge"].type = request_type
+    other.function["charge_discharge"].values = request_spec
+    other.status_range["charge_discharge"].type = request_type
+    other.status_range["charge_discharge"].values = request_spec
+    other.status["charge_discharge"] = reported
+    await initialize_entry(hass, mock_manager, mock_config_entry, [mock_device, other])
+    assert lookup(entity_registry, other, Platform.SENSOR, "charge_power")
+    assert lookup(entity_registry, mock_device, Platform.SWITCH, "charge_discharge")
+    assert (
+        entity_registry.async_get_entity_id(
+            Platform.SWITCH, DOMAIN, f"tuya.{other.id}charge_discharge"
+        )
+        is None
+    )
+    assert (
+        entity_registry.async_get_entity_id(
+            Platform.BINARY_SENSOR, DOMAIN, f"tuya.{other.id}charger_connected"
+        )
+        is None
+    )
+    assert (
+        entity_registry.async_get_entity_id(
+            Platform.BINARY_SENSOR, DOMAIN, f"tuya.{other.id}charger_fault"
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("code", "key"),
+    [("connection_state", "charger_connected"), ("fault", "charger_fault")],
+)
+async def test_unsupported_product_definition_does_not_create_fallback(
+    hass: HomeAssistant,
+    mock_manager: Manager,
+    mock_config_entry: MockConfigEntry,
+    mock_device: CustomerDevice,
+    entity_registry: er.EntityRegistry,
+    code: str,
+    key: str,
+) -> None:
+    """A wrong DP type cannot create a misleading default Boolean sensor."""
+    mock_device.status_range[code].type = "Boolean"
+    mock_device.function.pop(code, None)
+    mock_device.status[code] = True
+    await initialize_entry(hass, mock_manager, mock_config_entry, mock_device)
+    assert (
+        entity_registry.async_get_entity_id(
+            Platform.BINARY_SENSOR, DOMAIN, f"tuya.{mock_device.id}{key}"
+        )
+        is None
+    )

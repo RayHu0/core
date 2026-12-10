@@ -37,11 +37,7 @@
     "charge_discharge": {
       "type": "Enum",
       "value": {
-        "range": [
-          "charge",
-          "discharge",
-          "disabled"
-        ]
+        "range": ["charge", "discharge", "disabled"]
       }
     },
     "auto_start_enabled": {
@@ -51,10 +47,7 @@
     "charger_work_mode": {
       "type": "Enum",
       "value": {
-        "range": [
-          "charge_now",
-          "charge_schedule"
-        ]
+        "range": ["charge_now", "charge_schedule"]
       }
     },
     "smart_charger_switch": {
@@ -68,12 +61,7 @@
     "max_charge_limit": {
       "type": "Enum",
       "value": {
-        "range": [
-          "70_percent",
-          "80_percent",
-          "90_percent",
-          "100_percent"
-        ]
+        "range": ["70_percent", "80_percent", "90_percent", "100_percent"]
       }
     },
     "load_current_limit": {
@@ -103,10 +91,7 @@
     "Power_Current_onoff": {
       "type": "Enum",
       "value": {
-        "range": [
-          "power_set_on",
-          "current_set_on"
-        ]
+        "range": ["power_set_on", "current_set_on"]
       }
     }
   },
@@ -243,22 +228,14 @@
     "connect_indicate": {
       "type": "Enum",
       "value": {
-        "range": [
-          "paired_connected",
-          "unpaired_uncon",
-          "paired_uncon"
-        ]
+        "range": ["paired_connected", "unpaired_uncon", "paired_uncon"]
       },
       "report_type": null
     },
     "charge_discharge": {
       "type": "Enum",
       "value": {
-        "range": [
-          "charge",
-          "discharge",
-          "disabled"
-        ]
+        "range": ["charge", "discharge", "disabled"]
       },
       "report_type": null
     },
@@ -270,10 +247,7 @@
     "charger_work_mode": {
       "type": "Enum",
       "value": {
-        "range": [
-          "charge_now",
-          "charge_schedule"
-        ]
+        "range": ["charge_now", "charge_schedule"]
       },
       "report_type": null
     },
@@ -310,12 +284,7 @@
     "max_charge_limit": {
       "type": "Enum",
       "value": {
-        "range": [
-          "70_percent",
-          "80_percent",
-          "90_percent",
-          "100_percent"
-        ]
+        "range": ["70_percent", "80_percent", "90_percent", "100_percent"]
       },
       "report_type": null
     },
@@ -415,10 +384,7 @@
     "Power_Current_onoff": {
       "type": "Enum",
       "value": {
-        "range": [
-          "power_set_on",
-          "current_set_on"
-        ]
+        "range": ["power_set_on", "current_set_on"]
       },
       "report_type": null
     }

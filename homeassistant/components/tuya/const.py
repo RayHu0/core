@@ -653,7 +653,6 @@ class DPCode(StrEnum):
     CHARGE_DISCHARGE = "charge_discharge"
     CHARGE_POWER = "charge_power"
     CHARGE_VOLTAGE = "charge_voltage"
-    CONNECTION_STATE = "connection_state"
     EVSE_STATE = "evse_state"
     CHARGE_CUR_SET = "charge_cur_set"
     CHARGE_ENERGY_ONCE = "charge_energy_once"
